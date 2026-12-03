@@ -14,7 +14,13 @@ const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
   { role: 'system', content: 'You are a helpful chatbot.' },
 ];
 
+function getTimeOfDay(): string {
+  return new Date().toString();
+}
+
 async function main() {
+  const models = await client.models.list();
+  console.log(models.data.map((m) => m.id));
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 
   while (true) {
@@ -22,27 +28,61 @@ async function main() {
     if (!userInput) continue;
     if (userInput === 'exit') break;
 
+    const prevLength = messages.length;
     messages.push({ role: 'user', content: userInput });
 
     try {
-      const response = await client.chat.completions.create({
+      let response = await client.chat.completions.create({
         model: 'gemini-3.5-flash',
         messages,
+        tools: [{
+          function: {
+            name: "getTimeOfDay",
+            description: "Get the current date along with time."
+          },
+          type: "function"
+        }],
+        tool_choice: "auto"
       });
+      const content2 = response.choices[0]?.message?.content ?? '';
+      console.log(content2)
+      const choice = response.choices[0];
+      if (choice?.finish_reason === "tool_calls" && choice.message.tool_calls?.length) {
+        messages.push(choice.message);
+
+        for (const toolCall of choice.message.tool_calls) {
+          if (toolCall.type === "function" && toolCall.function.name === "getTimeOfDay") {
+            const toolsResponse = getTimeOfDay();
+            messages.push({
+              role: "tool",
+              content: toolsResponse,
+              tool_call_id: toolCall.id
+            });
+          }
+        }
+
+        response = await client.chat.completions.create({
+          model: 'gemini-3.5-flash',
+          messages,
+        });
+      }
+
       const content = response.choices[0]?.message?.content ?? '';
       messages.push({ role: 'assistant', content });
-      const totalToken = response?.usage?.total_tokens ?? 0;
-      if (totalToken > MAX_LENGTH) {
 
-      }
       console.log(content);
     } catch (err) {
-      messages.pop(); // drop the failed user turn
+      messages.length = prevLength; // drop the failed turn
       console.error('API error:', err instanceof Error ? err.message : err);
     }
   }
 
   rl.close();
+}
+
+
+function deleteMessages() {
+
 }
 
 main().catch(console.error);

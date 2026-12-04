@@ -33,7 +33,7 @@ async function main() {
 
     try {
       let response = await client.chat.completions.create({
-        model: 'gemini-3.5-flash',
+        model: 'gemini-4-hydrogen',
         messages,
         tools: [{
           function: {
@@ -62,7 +62,7 @@ async function main() {
         }
 
         response = await client.chat.completions.create({
-          model: 'gemini-3.5-flash',
+          model: 'gemini-4-hydrogen',
           messages,
         });
       }

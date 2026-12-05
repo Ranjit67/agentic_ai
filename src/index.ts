@@ -18,9 +18,18 @@ function getTimeOfDay(): string {
   return new Date().toString();
 }
 
+function getOrderStatus(orderId: string): "IN_PROGRESS" | "COMPLETED" {
+  console.log("Getting the status of order", orderId);
+  const orderAsNumber = parseInt(orderId);
+  if ((orderAsNumber & 1) == 0) {
+    return "COMPLETED";
+  }
+  return "IN_PROGRESS"
+}
+
 async function main() {
-  const models = await client.models.list();
-  console.log(models.data.map((m) => m.id));
+  // const models = await client.models.list();
+  // console.log(models.data.map((m) => m.id));
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 
   while (true) {
@@ -41,6 +50,22 @@ async function main() {
             description: "Get the current date along with time."
           },
           type: "function"
+        }, {
+          type: "function",
+          function: {
+            name: "getOrderStatus",
+            description: "Get order status by order id",
+            parameters: {
+              type: 'object',
+              properties: {
+                orderId: {
+                  type: 'string',
+                  description: "Throw id get order status."
+                }
+              },
+              required: ["orderId"]
+            }
+          }
         }],
         tool_choice: "auto"
       });
@@ -53,6 +78,18 @@ async function main() {
         for (const toolCall of choice.message.tool_calls) {
           if (toolCall.type === "function" && toolCall.function.name === "getTimeOfDay") {
             const toolsResponse = getTimeOfDay();
+            messages.push({
+              role: "tool",
+              content: toolsResponse,
+              tool_call_id: toolCall.id
+            });
+          }
+
+          if (toolCall.type === "function" && toolCall.function.name === "getOrderStatus") {
+            const rawArgument = toolCall.function.arguments;
+            const parseRawArgument = JSON.parse(rawArgument);
+            const orderId = parseRawArgument.orderId as string;
+            const toolsResponse = getOrderStatus(orderId);
             messages.push({
               role: "tool",
               content: toolsResponse,
